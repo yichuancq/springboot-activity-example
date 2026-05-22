@@ -1,0 +1,120 @@
+package com.example.flowable.service;
+
+import org.flowable.engine.*;
+import org.flowable.engine.history.HistoricProcessInstance;
+import org.flowable.engine.repository.ProcessDefinition;
+import org.flowable.engine.runtime.ProcessInstance;
+import org.flowable.task.api.Task;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+@Service
+public class ProcessService {
+
+    @Autowired
+    private RuntimeService runtimeService;
+
+    @Autowired
+    private TaskService taskService;
+
+    @Autowired
+    private RepositoryService repositoryService;
+
+    @Autowired
+    private HistoryService historyService;
+
+    @Transactional
+    public String startLeaveRequest(String employeeName, Long days, String reason) {
+        Map<String, Object> variables = new HashMap<>();
+        variables.put("employeeName", employeeName);
+        variables.put("days", days);
+        variables.put("reason", reason);
+
+        ProcessInstance processInstance = runtimeService.startProcessInstanceByKey("leaveRequest", variables);
+        return processInstance.getId();
+    }
+
+    @Transactional
+    public void completeManagerTask(String taskId, Boolean approved) {
+        Map<String, Object> variables = new HashMap<>();
+        variables.put("approved", approved);
+        taskService.complete(taskId, variables);
+    }
+
+    public List<Map<String, Object>> getTasksByAssignee(String assignee) {
+        List<Task> tasks = taskService.createTaskQuery()
+                .taskAssignee(assignee)
+                .list();
+
+        return tasks.stream()
+                .map(task -> {
+                    Map<String, Object> taskMap = new HashMap<>();
+                    taskMap.put("id", task.getId());
+                    taskMap.put("name", task.getName());
+                    taskMap.put("assignee", task.getAssignee());
+                    taskMap.put("processInstanceId", task.getProcessInstanceId());
+                    taskMap.put("createTime", task.getCreateTime());
+
+                    Map<String, Object> variables = taskService.getVariables(task.getId());
+                    taskMap.put("variables", variables);
+                    return taskMap;
+                })
+                .collect(Collectors.toList());
+    }
+
+    public List<Map<String, Object>> getAllProcessInstances() {
+        List<ProcessInstance> instances = runtimeService.createProcessInstanceQuery()
+                .list();
+
+        return instances.stream()
+                .map(instance -> {
+                    Map<String, Object> instanceMap = new HashMap<>();
+                    instanceMap.put("id", instance.getId());
+                    instanceMap.put("processDefinitionId", instance.getProcessDefinitionId());
+                    instanceMap.put("businessKey", instance.getBusinessKey());
+                    instanceMap.put("variables", runtimeService.getVariables(instance.getId()));
+                    return instanceMap;
+                })
+                .collect(Collectors.toList());
+    }
+
+    public List<Map<String, Object>> getProcessDefinitions() {
+        List<ProcessDefinition> definitions = repositoryService.createProcessDefinitionQuery()
+                .list();
+
+        return definitions.stream()
+                .map(definition -> {
+                    Map<String, Object> definitionMap = new HashMap<>();
+                    definitionMap.put("id", definition.getId());
+                    definitionMap.put("name", definition.getName());
+                    definitionMap.put("key", definition.getKey());
+                    definitionMap.put("version", definition.getVersion());
+                    definitionMap.put("resourceName", definition.getResourceName());
+                    return definitionMap;
+                })
+                .collect(Collectors.toList());
+    }
+
+    public List<Map<String, Object>> getHistoricProcessInstances() {
+        List<HistoricProcessInstance> instances = historyService.createHistoricProcessInstanceQuery()
+                .list();
+
+        return instances.stream()
+                .map(instance -> {
+                    Map<String, Object> instanceMap = new HashMap<>();
+                    instanceMap.put("id", instance.getId());
+                    instanceMap.put("processDefinitionId", instance.getProcessDefinitionId());
+                    instanceMap.put("startTime", instance.getStartTime());
+                    instanceMap.put("endTime", instance.getEndTime());
+                    instanceMap.put("durationInMillis", instance.getDurationInMillis());
+                    return instanceMap;
+                })
+                .collect(Collectors.toList());
+    }
+}

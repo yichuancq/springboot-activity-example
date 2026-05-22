@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xmlns:flowable="http://flowable.org/bpmn"
+             xsi:schemaLocation="http://www.omg.org/spec/BPMN/20100524/MODEL http://www.omg.org/spec/BPMN/2.0/20100501/BPMN20.xsd"
+             id="leave-request-definitions"
+             name="Leave Request Definitions"
+             targetNamespace="http://www.flowable.org/processdef">
+
+    <process id="leaveRequest" name="Leave Request Process" isExecutable="true">
+
+        <startEvent id="start" name="Start">
+            <extensionElements>
+                <flowable:formProperty id="employeeName" name="Employee Name" type="string" required="true"/>
+                <flowable:formProperty id="days" name="Days" type="long" required="true"/>
+                <flowable:formProperty id="reason" name="Reason" type="string"/>
+            </extensionElements>
+        </startEvent>
+
+        <sequenceFlow id="flow1" sourceRef="start" targetRef="managerApproval"/>
+
+        <userTask id="managerApproval" name="Manager Approval">
+            <extensionElements>
+                <flowable:taskListener event="create" class="com.example.flowable.listener.ManagerApprovalListener"/>
+            </extensionElements>
+            <potentialOwner>
+                <resourceAssignmentExpression>
+                    <formalExpression>manager</formalExpression>
+                </resourceAssignmentExpression>
+            </potentialOwner>
+        </userTask>
+
+        <sequenceFlow id="flow2" sourceRef="managerApproval" targetRef="approvalGateway"/>
+
+        <exclusiveGateway id="approvalGateway" name="Approval Gateway"/>
+
+        <sequenceFlow id="flow3" sourceRef="approvalGateway" targetRef="approvedTask">
+            <conditionExpression xsi:type="tFormalExpression">${approved == true}</conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow id="flow4" sourceRef="approvalGateway" targetRef="rejectedTask">
+            <conditionExpression xsi:type="tFormalExpression">${approved == false}</conditionExpression>
+        </sequenceFlow>
+
+        <serviceTask id="approvedTask" name="Approved Task" flowable:class="com.example.flowable.service.ApprovedTaskDelegate"/>
+
+        <sequenceFlow id="flow5" sourceRef="approvedTask" targetRef="end"/>
+
+        <serviceTask id="rejectedTask" name="Rejected Task" flowable:class="com.example.flowable.service.RejectedTaskDelegate"/>
+
+        <sequenceFlow id="flow6" sourceRef="rejectedTask" targetRef="end"/>
+
+        <endEvent id="end" name="End"/>
+
+    </process>
+
+</definitions>

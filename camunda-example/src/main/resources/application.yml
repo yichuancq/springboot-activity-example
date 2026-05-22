@@ -1,0 +1,35 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: camunda-example
+  datasource:
+    url: jdbc:h2:mem:camunda;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+camunda:
+  bpm:
+    database:
+      schema-update: true
+    admin-user:
+      id: admin
+      password: admin
+      firstName: Admin
+      lastName: User
+    filter:
+      create: All Tasks
+    history: full
+    enforce-history-time-to-live: false
+
+logging:
+  level:
+    org.camunda.bpm: DEBUG
+    com.example.camunda: DEBUG
