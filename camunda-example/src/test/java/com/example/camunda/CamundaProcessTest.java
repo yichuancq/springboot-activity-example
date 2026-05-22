@@ -1,22 +1,30 @@
 package com.example.camunda;
 
 import com.example.camunda.service.ProcessService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.camunda.bpm.engine.RuntimeService;
 import org.camunda.bpm.engine.TaskService;
 import org.camunda.bpm.engine.task.Task;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
 import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @ExtendWith(SpringExtension.class)
 @SpringBootTest(classes = CamundaApplication.class)
+@AutoConfigureMockMvc
 public class CamundaProcessTest {
 
     @Autowired
@@ -27,6 +35,12 @@ public class CamundaProcessTest {
 
     @Autowired
     private TaskService taskService;
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @Test
     public void testLeaveRequestProcess() {
@@ -109,6 +123,46 @@ public class CamundaProcessTest {
         for (Map<String, Object> def : definitions) {
             System.out.println("流程定义: " + def);
         }
+        
+        System.out.println("=== 测试完成 ===");
+    }
+
+    @Test
+    public void testStartProcessViaApi() throws Exception {
+        System.out.println("=== 测试通过API启动流程（模拟 curl 请求）===");
+        
+        // 模拟 curl -X POST http://localhost:8082/api/process/start -H "Content-Type: application/json" -d "{\"employeeName\":\"张三\",\"days\":3,\"reason\":\"年假\"}"
+        String requestBody = "{\"employeeName\":\"张三\",\"days\":3,\"reason\":\"年假\"}";
+        
+        MvcResult result = mockMvc.perform(post("/api/process/start")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isOk())
+                .andReturn();
+        
+        String response = result.getResponse().getContentAsString();
+        System.out.println("API 响应: " + response);
+        
+        // 解析响应
+        Map<String, Object> responseMap = objectMapper.readValue(response, Map.class);
+        String processInstanceId = (String) responseMap.get("processInstanceId");
+        System.out.println("流程实例ID: " + processInstanceId);
+        
+        assertNotNull(processInstanceId, "流程实例ID不应为空");
+        
+        // 验证流程实例存在
+        assertNotNull(runtimeService.createProcessInstanceQuery()
+                .processInstanceId(processInstanceId)
+                .singleResult(), "流程实例应存在");
+        
+        // 查询待办任务
+        List<Task> tasks = taskService.createTaskQuery()
+                .taskCandidateGroup("manager")
+                .processInstanceId(processInstanceId)
+                .list();
+        
+        System.out.println("待办任务数量: " + tasks.size());
+        assertEquals(1, tasks.size(), "应有一个待办任务");
         
         System.out.println("=== 测试完成 ===");
     }

@@ -49,6 +49,12 @@
                 <artifactId>camunda-bpm-spring-boot-starter</artifactId>
                 <version>${camunda.version}</version>
             </dependency>
+            <!-- Camunda Webapp - 已注释
+            <dependency>
+                <groupId>org.camunda.bpm.springboot</groupId>
+                <artifactId>camunda-bpm-spring-boot-starter-webapp</artifactId>
+                <version>${camunda.version}</version>
+            </dependency> -->
         </dependencies>
     </dependencyManagement>
 

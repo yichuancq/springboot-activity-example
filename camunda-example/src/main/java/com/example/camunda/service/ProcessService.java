@@ -9,6 +9,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.apache.commons.io.IOUtils;
+
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -116,5 +120,54 @@ public class ProcessService {
                     return instanceMap;
                 })
                 .collect(Collectors.toList());
+    }
+
+    public String getProcessXml(String processDefinitionId) {
+        ProcessDefinition processDefinition = repositoryService.createProcessDefinitionQuery()
+                .processDefinitionId(processDefinitionId)
+                .singleResult();
+        
+        if (processDefinition == null) {
+            throw new RuntimeException("流程定义不存在: " + processDefinitionId);
+        }
+        
+        String resourceName = processDefinition.getResourceName();
+        String bpmnFileName = resourceName;
+        if (bpmnFileName.contains("\\")) {
+            bpmnFileName = bpmnFileName.substring(bpmnFileName.lastIndexOf("\\") + 1);
+        } else if (bpmnFileName.contains("/")) {
+            bpmnFileName = bpmnFileName.substring(bpmnFileName.lastIndexOf("/") + 1);
+        }
+        
+        String classpathResource = "processes/" + bpmnFileName;
+        try (InputStream inputStream = getClass().getClassLoader().getResourceAsStream(classpathResource)) {
+            if (inputStream != null) {
+                byte[] bytes = IOUtils.toByteArray(inputStream);
+                return new String(bytes, "UTF-8");
+            }
+        } catch (IOException e) {
+            // 忽略，继续尝试其他方式
+        }
+        
+        String deploymentId = processDefinition.getDeploymentId();
+        String[] possibleResourceNames = {
+            resourceName,
+            bpmnFileName,
+            "processes/" + bpmnFileName,
+            "process-definitions/" + bpmnFileName
+        };
+        
+        for (String name : possibleResourceNames) {
+            try (InputStream inputStream = repositoryService.getResourceAsStream(deploymentId, name)) {
+                if (inputStream != null) {
+                    byte[] bytes = IOUtils.toByteArray(inputStream);
+                    return new String(bytes, "UTF-8");
+                }
+            } catch (IOException e) {
+                continue;
+            }
+        }
+        
+        throw new RuntimeException("无法找到流程定义资源: " + resourceName);
     }
 }
